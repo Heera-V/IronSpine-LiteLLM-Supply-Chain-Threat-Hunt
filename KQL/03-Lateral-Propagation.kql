@@ -1,0 +1,40 @@
+// Operation IronSpine — simulated lab telemetry, October 2026.
+// Run each query separately with the appropriate investigation time range.
+
+// Deployment sequence
+CICDPipeline_CL
+| where RunId == "is-214-20261024"
+| where Computer == "nb-cicd01"
+| where JobId == "run-8847"
+| order by TimeGenerated asc
+
+// Production backdoor
+DeviceProcessEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where FileName == "python3"
+| where ProcessCommandLine contains "b64decode"
+| order by TimeGenerated asc
+
+// Child process activity
+DeviceProcessEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where InitiatingProcessId == 3061
+| order by TimeGenerated asc
+
+// Persistence artifacts
+DeviceFileEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where ActionType == "FileCreated"
+| order by TimeGenerated asc
+
+// First execution per host
+DeviceProcessEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName in ("nb-cicd01", "nb-app01")
+| where FileName == "python3"
+| where ProcessCommandLine contains "b64decode"
+| summarize FirstExecution = min(TimeGenerated) by DeviceName
+| order by FirstExecution asc
