@@ -1,0 +1,38 @@
+// Operation IronSpine — simulated lab telemetry, October 2026.
+// Run each query separately with the appropriate investigation time range.
+
+// Distinct destination count
+DeviceNetworkEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where InitiatingProcessFileName == "python3"
+| where not(RemoteIP startswith "10.")
+| where RemoteIP != "198.51.100.44"
+| distinct RemoteIP
+| count
+
+// Compare process IDs by destination category
+DeviceNetworkEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where InitiatingProcessFileName == "python3"
+| where RemotePort == 443
+| extend TrafficType = iff(RemoteIP == "198.51.100.44", "Suspicious", "Other")
+| summarize Connections = count(), ProcessIDs = make_set(InitiatingProcessId) by TrafficType
+
+// End-to-end propagation
+let Package = PackageAudit_CL
+| where RunId == "is-214-20261024"
+| where Computer == "nb-cicd01"
+| where PackageName == "litellm"
+| summarize InstallTime = min(TimeGenerated);
+let Production = DeviceProcessEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where FileName == "python3"
+| where ProcessCommandLine contains "b64decode"
+| summarize ExecutionTime = min(TimeGenerated);
+Package
+| extend ExecutionTime = toscalar(Production)
+| extend ElapsedSeconds = datetime_diff("second", ExecutionTime, InstallTime)
+| extend ElapsedMinutes = ElapsedSeconds / 60.0
