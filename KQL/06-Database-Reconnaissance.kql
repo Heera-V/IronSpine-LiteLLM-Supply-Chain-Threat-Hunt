@@ -1,0 +1,32 @@
+// Operation IronSpine — simulated lab telemetry, October 2026.
+// Run each query separately with the appropriate investigation time range.
+
+// SQL statement frequency
+Syslog
+| where RunId_CF == "is-214-20261024"
+| where Computer == "nb-db01"
+| where ProcessName == "postgres"
+| where SyslogMessage contains "statement:"
+| extend SQLQuery = extract(@"statement:\s*(.*)", 1, SyslogMessage)
+| summarize Count = count() by SQLQuery
+| order by Count asc
+
+// Database connection from suspicious process
+DeviceNetworkEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where InitiatingProcessId in (3061, 3070)
+| where RemoteIP == "10.7.0.30"
+| order by TimeGenerated asc
+
+// Catalogue reconnaissance
+Syslog
+| where RunId_CF == "is-214-20261024"
+| where Computer == "nb-db01"
+| where ProcessName == "postgres"
+| where SyslogMessage contains "statement:"
+| where SyslogMessage contains "information_schema"
+    or SyslogMessage contains "pg_catalog"
+    or SyslogMessage contains "pg_stat_user_tables"
+| project TimeGenerated, Computer, SyslogMessage
+| order by TimeGenerated asc
