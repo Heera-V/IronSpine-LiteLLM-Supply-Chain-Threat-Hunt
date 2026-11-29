@@ -1,0 +1,25 @@
+// Operation IronSpine — simulated lab telemetry, October 2026.
+// Run each query separately with the appropriate investigation time range.
+
+// Destination frequency
+DeviceNetworkEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| summarize Connections = count() by RemoteIP
+| order by Connections asc
+
+// Backdoor network activity
+DeviceNetworkEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where InitiatingProcessId == 3061
+| order by TimeGenerated asc
+
+// Sampled pre-execution baseline (strictly before first execution)
+DeviceNetworkEvents_CL
+| where RunId == "is-214-20261024"
+| where DeviceName == "nb-app01"
+| where TimeGenerated >= datetime(2026-10-24 14:00:00)
+| where TimeGenerated < datetime(2026-10-24 14:26:43)
+| summarize Connections = count() by RemoteIP
+| order by Connections asc
